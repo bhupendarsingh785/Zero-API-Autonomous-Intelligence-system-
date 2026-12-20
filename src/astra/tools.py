@@ -122,10 +122,15 @@ class Workspace:
             raise ToolError("file exceeds read limit")
         return path.read_text(encoding="utf-8")
 
+    def _reject_reserved(self, path: Path):
+        if path == self.trash or self.trash in path.parents:
+            raise ToolError("the recovery trash is managed internally")
+
     def write_text(self, relative_path: str, content: str, approved: bool = True):
+        path = self.resolve(relative_path)
+        self._reject_reserved(path)
         if not isinstance(content, str):
             raise ToolError("workspace content must be text")
-        path = self.resolve(relative_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
         try:
@@ -137,6 +142,8 @@ class Workspace:
 
     def move(self, source: str, destination: str):
         src, dst = self.resolve(source), self.resolve(destination)
+        self._reject_reserved(src)
+        self._reject_reserved(dst)
         if not src.exists():
             raise FileNotFoundError(source)
         if dst.exists():
@@ -147,6 +154,7 @@ class Workspace:
 
     def delete(self, relative_path: str):
         target = self.resolve(relative_path)
+        self._reject_reserved(target)
         if not target.exists():
             raise FileNotFoundError(relative_path)
         token = f"{int(time.time() * 1_000_000)}-{uuid.uuid4().hex}"

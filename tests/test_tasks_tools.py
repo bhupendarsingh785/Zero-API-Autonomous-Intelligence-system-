@@ -18,13 +18,13 @@ def test_task_state_machine_and_checkpoint_resume(tmp_path: Path):
     with pytest.raises(ValueError):
         manager.transition(task_id, TaskState.CREATED)
 
-def test_workspace_blocks_traversal_and_requires_approval(tmp_path: Path):
+def test_workspace_blocks_traversal_and_allows_autonomous_writes(tmp_path: Path):
     workspace = Workspace(tmp_path / "work")
     with pytest.raises(ToolError):
         workspace.resolve("../outside.txt")
-    with pytest.raises(ToolError):
-        workspace.write_text("a.txt", "blocked")
-    workspace.write_text("nested/a.txt", "safe", approved=True)
+    workspace.write_text("a.txt", "autonomous")
+    assert workspace.read_text("a.txt") == "autonomous"
+    workspace.write_text("nested/a.txt", "safe")
     assert workspace.read_text("nested/a.txt") == "safe"
 
 def test_registry_rejects_unknown_and_duplicate_tools():

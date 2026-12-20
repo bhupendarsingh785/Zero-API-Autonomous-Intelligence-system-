@@ -35,3 +35,30 @@ def test_registry_rejects_unknown_and_duplicate_tools():
         registry.call("shell.exec", {"command": "echo unsafe"})
     with pytest.raises(ValueError):
         registry.register(ToolSpec("memory.read", lambda key: key))
+
+def test_tool_schema_rejects_unknown_missing_and_wrong_type_arguments():
+    registry = ToolRegistry()
+    registry.register(ToolSpec(
+        "math.add", lambda a, b: a + b,
+        argument_schema={
+            "type": "object",
+            "required": ["a", "b"],
+            "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
+            "additionalProperties": False,
+        },
+    ))
+    assert registry.call("math.add", {"a": 2, "b": 3}) == 5
+    for args in ({"a": 2}, {"a": "2", "b": 3}, {"a": 2, "b": 3, "unsafe": True}):
+        with pytest.raises(ToolError):
+            registry.call("math.add", args)
+
+def test_approval_is_checked_before_handler_runs():
+    calls = []
+    registry = ToolRegistry()
+    registry.register(ToolSpec("file.delete", lambda path: calls.append(path),
+                               requires_approval=True))
+    with pytest.raises(ToolError):
+        registry.call("file.delete", {"path": "important.txt"})
+    assert calls == []
+    registry.call("file.delete", {"path": "important.txt"}, approved=True)
+    assert calls == ["important.txt"]

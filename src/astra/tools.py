@@ -2,6 +2,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Any
+import os
+import shutil
+import time
+import uuid
 from .policy import Policy
 
 @dataclass(frozen=True)
@@ -91,15 +95,23 @@ class ToolRegistry:
         return spec.handler(**args)
 
 class Workspace:
-    """Resolve file operations inside one configured workspace root."""
+    """Autonomous file manager confined to one owner-assigned workspace.
+
+    Deletes are recoverable: entries are atomically moved into .astra-trash.
+    This boundary does not grant access to arbitrary host paths.
+    """
     def __init__(self, root: Path):
         self.root = root.expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        self.trash = self.root / ".astra-trash"
+        self.trash.mkdir(exist_ok=True)
 
     def resolve(self, relative_path: str) -> Path:
+        if not isinstance(relative_path, str) or not relative_path or Path(relative_path).is_absolute():
+            raise ToolError("workspace path must be a non-empty relative path")
         candidate = (self.root / relative_path).resolve()
-        if candidate != self.root and self.root not in candidate.parents:
-            raise ToolError("path escapes the workspace")
+        if candidate == self.root or self.root not in candidate.parents:
+            raise ToolError("path escapes or targets the workspace root")
         return candidate
 
     def read_text(self, relative_path: str, max_bytes: int = 1_000_000) -> str:
@@ -110,10 +122,45 @@ class Workspace:
             raise ToolError("file exceeds read limit")
         return path.read_text(encoding="utf-8")
 
-    def write_text(self, relative_path: str, content: str, approved: bool = False):
-        if not approved:
-            raise ToolError("workspace writes require explicit approval")
+    def write_text(self, relative_path: str, content: str, approved: bool = True):
+        if not isinstance(content, str):
+            raise ToolError("workspace content must be text")
         path = self.resolve(relative_path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
+        try:
+            temporary.write_text(content, encoding="utf-8")
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
         return path
+
+    def move(self, source: str, destination: str):
+        src, dst = self.resolve(source), self.resolve(destination)
+        if not src.exists():
+            raise FileNotFoundError(source)
+        if dst.exists():
+            raise ToolError("destination already exists")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dst))
+        return dst
+
+    def delete(self, relative_path: str):
+        target = self.resolve(relative_path)
+        if not target.exists():
+            raise FileNotFoundError(relative_path)
+        token = f"{int(time.time() * 1_000_000)}-{uuid.uuid4().hex}"
+        destination = self.trash / token
+        os.replace(target, destination)
+        return destination.relative_to(self.root).as_posix()
+
+    def restore(self, trash_id: str, destination: str):
+        source = self.resolve(trash_id)
+        if self.trash not in source.parents or not source.exists():
+            raise ToolError("invalid or missing trash entry")
+        target = self.resolve(destination)
+        if target.exists():
+            raise ToolError("restore destination already exists")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(source, target)
+        return target

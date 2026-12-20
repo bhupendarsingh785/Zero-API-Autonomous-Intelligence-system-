@@ -29,7 +29,7 @@ class ToolRegistry:
             raise ToolError(f"unregistered tool: {name}")
         if spec.requires_approval and not approved:
             raise ToolError(f"approval required for tool: {name}")
-        decision = self.policy.check(name, approved=approved)
+        decision = self.policy.check(name, approved=approved, registered=True)
         if not decision.allowed:
             raise ToolError(decision.reason)
         if not isinstance(args, dict):

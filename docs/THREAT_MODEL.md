@@ -1,37 +1,39 @@
 # ASTRA Threat Model
 
 ## Governing principle
-ASTRA operates autonomously inside its explicitly assigned, user-owned workspace and resource budget, provided it does not compromise the user's safety, privacy, ownership or other people's rights. The runtime enforces this boundary; prompts are not security controls.
+ASTRA may autonomously do whatever is necessary within its assigned user-owned environment and resource budget to achieve the user's goals, provided it does not compromise the user's safety, privacy, ownership or other people's rights. The runtime enforces this boundary.
 
-## Assets
-User workspace, ASTRA working tree, local model files, memory database, source documents, datasets, credentials and external accounts.
+## Assets and trust boundaries
+Assets include workspace files, runtime code, local models, memory, datasets and source documents. Model output and retrieved content are untrusted. The assigned environment is the autonomous action zone. Arbitrary host paths, other people's data, credentials, external accounts and production systems are not implicitly part of it.
 
-## Trust boundaries
-- Model output, retrieved documents and tool descriptions are untrusted data.
-- The dedicated ASTRA workspace is the default autonomous action zone.
-- Host files outside that workspace, credentials, external accounts and production systems are outside the default zone.
-- The tool runtime and OS sandbox enforce the boundary independently of model decisions.
-- Offline-locked mode has no network egress.
+## Runtime self-modification
+Self-modification is allowed without routine human approval. Principal failure modes and autonomous controls:
 
-## Threats and controls
-| Threat | Runtime control |
+| Failure mode | Runtime control |
 |---|---|
-| Prompt injection / goal hijack | Treat content as data; independent capability checks |
-| Accidental destructive edits | Workspace-only destructive operations; snapshots and tested restore |
-| Path traversal / symlink escape | Canonical path checks plus OS sandbox and race-resistant file operations |
-| Arbitrary command execution | Typed capability registry; no free-form model shell |
-| Runaway loops / resource exhaustion | Step, time, CPU, memory, disk and concurrency budgets; circuit breaker |
-| Secret disclosure | No implicit host credential mounts; secret redaction; no silent upload |
-| Offline mode network access | OS-level egress deny and integration test |
-| Faulty self-modification | Separate working tree, test/evaluation gate, snapshot and controlled restart |
-| Interrupted task / duplicate side effects | Durable checkpoints, idempotency keys and restart-safe recovery |
-| Malicious model / supply chain | Model hash, provenance, license review and local smoke tests |
+| Broken update prevents startup | Independent recovery supervisor and last-known-good runtime |
+| Partial file replacement | Versioned staging and atomic activation |
+| Regression after update | Automated unit, integration, security and golden-task tests |
+| New runtime crashes after activation | Health monitoring and automatic rollback |
+| Repeated repair loop | CPU/time/attempt budgets and circuit breaker |
+| State migration corrupts memory | Versioned backups, migration validation and restore |
+| Update changes security boundary | Independent invariant tests executed outside candidate runtime |
 
-## Autonomous workspace semantics
-Inside the assigned workspace, ASTRA may create, modify, move, archive and delete files without routine prompts. Deletion must be recoverable through snapshots or a bounded quarantine/retention mechanism. The workspace must not include the host home directory, credential stores, arbitrary mounts or production data by default.
+## Other threats and controls
+| Threat | Control |
+|---|---|
+| Prompt injection / goal hijack | Treat retrieved content as data; capability checks outside prompts |
+| Workspace deletion mistake | Autonomous deletion with recoverable snapshots |
+| Path traversal / symlink escape | OS sandbox and race-resistant file operations |
+| Arbitrary command execution | Typed capability registry and bounded process adapters |
+| Resource exhaustion | CPU, RAM, disk, time, concurrency and loop budgets |
+| Secret disclosure | No implicit credential mounts, redaction, no silent uploads |
+| Offline mode network access | OS-level egress deny and integration tests |
+| Interrupted task / duplicate side effects | Durable checkpoints and idempotency keys |
+| Malicious model file | Hash, provenance, license review and local smoke test |
 
-## External/high-impact boundary
-Actions affecting other people, public systems, external accounts, purchases, credentials or production infrastructure are not implicitly authorized by workspace autonomy. They require separately provisioned access and an authorization mechanism outside model-generated reasoning.
+## Recovery supervisor
+The recovery supervisor is a small independent component whose sole purpose is to restore a functioning ASTRA runtime after a failed self-update. It is not a second policy engine and does not require a human approval for ordinary recovery. It must remain separately versioned and have a tested recovery path.
 
-## Known implementation gaps
-The current Python path check is not an OS sandbox and does not yet provide race-resistant file operations. Network egress enforcement, snapshot/restore, resource isolation and complete secret scanning are not yet implemented. Do not claim production-grade autonomy until these gates have tests and evidence.
+## Current implementation gaps
+The current repository does not yet implement runtime self-updating, atomic activation, health monitoring, automatic rollback, OS sandboxing, or network egress enforcement. Architecture approval is not implementation evidence.

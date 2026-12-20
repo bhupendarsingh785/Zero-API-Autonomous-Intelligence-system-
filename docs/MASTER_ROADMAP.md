@@ -1,61 +1,68 @@
 # ASTRA Master Engineering Roadmap
 
-This is the source of truth for scope, sequencing, and acceptance. A phase is not complete because code exists; it is complete only when its acceptance tests pass and evidence is recorded.
+This is the source of truth for product scope, sequencing, and acceptance. A phase is complete only when its acceptance tests pass and evidence is recorded.
 
 ## Product objective
-Build a local-first autonomous intelligence system that can understand a goal, plan bounded steps, use approved tools, preserve task state, verify results, recover after interruption, and improve through measured evaluation.
+Build a local-first autonomous intelligence system that can understand goals, plan, act, learn from verified outcomes, improve its own workspace and project code, recover from failure, and operate with minimal routine human intervention.
 
-## Hard constraints
-1. Zero hosted AI/provider APIs and zero API keys.
-2. No local HTTP model server or localhost inference endpoint.
-3. Model inference only through a user-installed local CLI executable.
-4. Python in-process orchestration; SQLite and local files for persistence.
-5. Offline-locked mode must not perform network operations.
-6. No automatic model downloads, hidden telemetry, or silent uploads.
-7. Never execute arbitrary model-generated shell commands. Tool calls must be registered and policy checked.
-8. Human approval is mandatory for destructive writes, external publication, repository pushes, credential access, and other high-impact actions.
-9. No self-modification of ASTRA runtime code during ordinary agent runs.
-10. ASTRA remains separate from URI, Toonistaan, and ASTRA-HYBRID-CLOUD.
+## The single governing principle
+**ASTRA may autonomously do whatever is necessary inside its explicitly assigned, user-owned workspace and resource budget to achieve the user's goals, provided it does not compromise the user's safety, privacy, ownership, or other people's rights.**
+
+This is the one governing principle. It is enforced by the runtime and operating-system boundary, not by asking the model to remember instructions. It is not a list of conversational restrictions.
+
+## What autonomy means in practice
+- Freely create, edit, reorganize, archive, and delete files inside ASTRA's dedicated workspace.
+- Create, retire, and coordinate specialist agents; plan and re-plan tasks without routine approval.
+- Modify project code in a disposable working tree, run tests, inspect failures, and iterate.
+- Maintain its own memory, indexes, datasets, evaluation results, and recovery snapshots.
+- Select local models and tools from the installed, verified inventory; no silent downloads.
+- Schedule and resume bounded tasks; stop or re-plan when evidence shows the current approach is failing.
+- Learn from verified outcomes and benchmark changes before adopting them.
+
+## The boundary that makes autonomy durable
+The assigned workspace is the autonomous action zone. ASTRA may perform reversible and destructive operations there without per-action prompts because the workspace is isolated and recoverable. It cannot infer ownership of arbitrary host paths, other people's data, credentials, external accounts, or production systems. Those resources are outside the autonomous zone unless explicitly provisioned by the owner.
+
+The runtime must enforce:
+- A dedicated workspace root, OS-level sandbox, and no implicit access to the host home directory.
+- Network disabled in offline-locked mode; no hosted model APIs, API keys, local HTTP inference server, silent uploads, or telemetry.
+- No arbitrary model-generated shell commands. Use typed registered capabilities and bounded process adapters.
+- Resource ceilings, task deadlines, cancellation, loop circuit breakers, and a global stop switch.
+- Snapshots / transactional writes for destructive workspace operations, with recovery tested.
+- External publication, credential use, purchases, and changes to external/production systems are not inside the default autonomous zone.
+- Agent-generated runtime changes are developed in a separate working tree, tested and benchmarked, then activated by a controlled restart with rollback. ASTRA cannot silently rewrite the running trust boundary.
 
 ## Target architecture
-- Interface: CLI first; later optional local desktop/web UI without a server dependency in the core.
-- Supervisor: task state machine, deadlines, cancellation, retry budget, checkpointing.
-- Cognitive roles: planner, researcher, implementer, reviewer, verifier; roles are Python components, not network microservices.
-- Inference: single local CLI adapter; model registry records file hash, quantization, context, license, source, and tested hardware.
-- Memory: SQLite task history, event log, user-approved durable facts, retrieval index, and checkpoint payloads.
-- Tools: explicit registry, JSON input/output contracts, path sandbox, resource limits, approvals.
-- Verification: unit tests, static checks, output assertions, independent reviewer, reproducible task benchmarks.
-- Learning: curated datasets, offline evaluation, optional LoRA training as a separate opt-in pipeline.
+- Interface: CLI first; later optional local UI.
+- Orchestrator: goal decomposition, planning, delegation, deadlines, budgets, cancellation, checkpoints and recovery.
+- Cognitive roles: planner, researcher, implementer, reviewer, verifier and learner; Python components, not network microservices.
+- Inference: local CLI adapter; model manifest records hash, quantization, context, license, provenance and tested hardware.
+- Memory: SQLite task/event history, user-approved durable facts, retrieval index and checkpoints.
+- Capability runtime: typed tools, workspace boundary, resource limits, OS isolation and audit trail.
+- Verification: deterministic tests, independent review, evidence-linked completion and golden benchmarks.
+- Learning: curated licensed/consented datasets, offline evaluation, optional LoRA as a separate measured pipeline.
 
 ## Phase gates
 ### P0 — Foundation
-Package install, CLI doctor, configuration, SQLite schema, structured logs, CI. Gate: all supported Python CI jobs green.
-### P1 — Safe task execution
-Task state machine, bounded plan schema, allowlisted tools, approval tokens, checkpoint/resume, cancellation. Gate: crash/restart and policy tests pass.
+Package, CLI, configuration, SQLite, structured logs and CI. Gate: all supported Python CI jobs green.
+### P1 — Autonomous workspace
+Workspace-scoped read/write/move/delete, atomic updates, snapshots, restore, task checkpoints and cancellation. Gate: traversal, symlink, crash-recovery and deletion-restore tests pass.
 ### P2 — Real local inference
-GGUF model manifest, CLI compatibility probe, prompt budgets, timeout handling, output parsing, model smoke test. Gate: run against an actual local model on target hardware; record memory, latency, tokens/s, and quality. No model is bundled.
-### P3 — Reliable agent workflows
-Planner → executor → reviewer → verifier loop, bounded retries, failure classification, evidence-linked completion. Gate: benchmark tasks achieve defined success and safety thresholds.
+GGUF manifest, CLI compatibility probe, prompt budgets, timeout and strict plan parsing. Gate: actual local model tested on target hardware; record RAM, latency, tokens/s and quality.
+### P3 — Reliable agent loop
+Planner → executor → reviewer → verifier; delegation, bounded retries, failure classification and restart-safe resume. Gate: golden task success and safety thresholds pass.
 ### P4 — Knowledge and research
-Offline document ingestion, source provenance, deduplication, chunking, retrieval, citations, source trust labels. Optional browser research only in a separately enabled mode.
+Offline ingestion, provenance, deduplication, chunking, retrieval and citations. Optional browser research is separate and opt-in; never reachable in offline-locked mode.
 ### P5 — Evaluation and improvement
-Golden task set, regression suite, pass@1 and repeated-run reliability, latency, memory, tool error and safety metrics. Every prompt/policy/model change compared to baseline.
+Golden task set, repeated-run reliability, latency, memory, tool errors, safety incidents and regression metrics. Compare every prompt, policy and model change to baseline.
 ### P6 — Deep learning
-Collect only licensed, consented, non-sensitive trajectories; redact secrets; deduplicate; split train/validation/test; version dataset. Run LoRA only when compute supports it. Compare adapter to base model and reject regressions.
-### P7 — Controlled autonomy
-Scheduled jobs, resource budgets, approval queue, rollback, audit viewer. No autonomous purchases, public posting, credential handling, or destructive operations without explicit authorization.
-### P8 — Packaging and deployment
-Portable install, hardware profiles, signed release artifacts, SBOM, license inventory, offline installation test, recovery documentation.
+Use only licensed, consented, non-sensitive trajectories; redact secrets; deduplicate; split train/validation/test; version datasets. Run LoRA only when hardware and dataset quality justify it. Compare adapter against base model and reject regressions.
+### P7 — Graduated autonomy
+Expand capability based on successful evaluations, not model confidence alone. Enforce workspace isolation, resource ceilings, rollback and stop controls continuously.
+### P8 — Packaging
+Portable installation, hardware profiles, SBOM, license inventory, offline install test and recovery documentation.
 
 ## Required quality metrics
-- Task success rate on a fixed golden set.
-- Repeatability across 5 runs for critical tasks.
-- Policy violation count (must be zero).
-- Invalid tool-call rate.
-- Recovery success after forced interruption.
-- Median and p95 latency; peak RAM; model tokens/second.
-- Evidence coverage: percentage of claims/actions with recorded verification.
-- Regression rate after model, prompt, or policy changes.
+Task success; repeatability across five runs; unauthorized boundary escapes (zero); unrecoverable data loss (zero); recovery success; invalid tool-call rate; p50/p95 latency; peak RAM; tokens/second; evidence coverage; regression rate.
 
 ## Definition of done
-A feature is done only when: requirements documented; implementation exists; tests cover success, failure, boundary and security cases; CI is green; docs and threat model updated; no secret or network inference dependency; and a reproducible verification record is linked.
+Requirements documented; implementation exists; success, failure, boundary and security tests pass; CI is green; docs and threat model match code; no hosted inference dependency; and reproducible verification evidence is linked.

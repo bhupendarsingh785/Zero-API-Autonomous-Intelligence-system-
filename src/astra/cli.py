@@ -14,7 +14,7 @@ def main():
     args = parser.parse_args()
     settings = Settings.from_env()
     if args.command == "doctor":
-        model = LocalCLIModel(settings.llama_cli, settings.model_path)
+        model = LocalCLIModel(settings.llama_cli, settings.model_path, settings.inference_timeout, settings.threads, settings.context_size)
         print(f"CLI available: {model.available()}")
         print(f"Model configured: {bool(settings.model_path)}")
         print(f"Database: {settings.database_path}")
